@@ -2,16 +2,31 @@ import { notFound } from 'next/navigation';
 import Gallery from '@/components/Gallery';
 import BackButton from '@/components/BackButton';
 import BookActions from '@/components/BookActions';
+import SaveButton from '@/components/SaveButton';
 import InspectionFee from '@/components/InspectionFee';
-import { eur, properties } from '@/lib/properties';
+import { eur } from '@/lib/properties';
 import { fetchProperty } from '@/lib/queries';
 
 // Prices live in the database and change without a deploy, so this
 // page must read them fresh on every visit, never from the cache.
 export const dynamic = 'force-dynamic';
 
-export function generateStaticParams() {
-  return properties.map((p) => ({ slug: p.slug }));
+// Each home gets its own title and sharing preview, so a shared
+// link names the home instead of the site.
+export async function generateMetadata({ params }: { params: { slug: string } }) {
+  const p = await fetchProperty(params.slug);
+  if (!p) return { title: 'Home not found | HOUZQORA' };
+  const title = `${p.title} · ${p.city} | HOUZQORA`;
+  const description = `${p.bedrooms} bedroom ${p.type.toLowerCase()} in ${p.neighbourhood}, ${p.city}. ${eur(p.rent)} per month, inspection fee ${eur(p.fee)}.`;
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      images: p.images[0]?.startsWith('http') ? [{ url: p.images[0] }] : [],
+    },
+  };
 }
 
 export default async function PropertyPage({ params }: { params: { slug: string } }) {
@@ -53,6 +68,7 @@ export default async function PropertyPage({ params }: { params: { slug: string 
             Inspection fee is non-refundable. It covers arranging and conducting your viewing. It does not reserve this home.
           </p>
           <div className="mt-4"><BookActions slug={p.slug} title={p.title} city={p.city} /></div>
+          <SaveButton slug={p.slug} />
           <p className="mt-3 text-xs text-white/70">If you are not signed in, booking will take you to signup first, then to Dashboard.</p>
         </aside>
       </div>
