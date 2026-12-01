@@ -59,6 +59,10 @@ export default function CameraZoom() {
       // that position correct when the ribbon appears or disappears.
       // End distance is card height times the multiplier, so the
       // timeline runs exactly 0 to 1 over the pin distance.
+      // Multipliers are a third longer than the originals (6/4.8/3.6),
+      // William's choice on 2026-12-01: keep the scrub, longer
+      // distance, so a fast swipe moves the animation less and the
+      // card is less likely to sit mid-blend.
       const build = (multiplier: number, zoom: number) => {
         const tl = gsap.timeline({
           scrollTrigger: {
@@ -81,9 +85,9 @@ export default function CameraZoom() {
         // always sit at the same position and follow pinned progress.
         tl.to([leftThumbRef.current, rightThumbRef.current], { yPercent: 300, ease: 'none', duration: tl.duration() }, 0);
       };
-      mm.add('(min-width: 1024px)', () => build(6, 1.9));
-      mm.add('(min-width: 640px) and (max-width: 1023px)', () => build(4.8, 1.6));
-      mm.add('(max-width: 639px)', () => build(3.6, 1.35));
+      mm.add('(min-width: 1024px)', () => build(8, 1.9));
+      mm.add('(min-width: 640px) and (max-width: 1023px)', () => build(6.4, 1.6));
+      mm.add('(max-width: 639px)', () => build(4.8, 1.35));
     }, section);
     return () => {
       ctx.revert();
@@ -122,11 +126,11 @@ export default function CameraZoom() {
             className="object-cover"
           />
         </div>
-        <div ref={firstHeadingRef} className="absolute inset-x-0 top-10 px-6 text-center">
+        <div ref={firstHeadingRef} className="absolute inset-x-0 top-10 bg-gradient-to-b from-black/60 via-black/30 to-transparent px-6 pb-12 text-center">
           <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-white/90 drop-shadow">Wide view, then closer</p>
           <h2 className="mx-auto mt-2 max-w-xl text-3xl font-extrabold text-white drop-shadow sm:text-4xl">Find a place that feels like yours.</h2>
         </div>
-        <div ref={finalHeadingRef} className="absolute inset-x-0 bottom-12 px-6 text-center opacity-0">
+        <div ref={finalHeadingRef} className="absolute inset-x-0 bottom-12 bg-gradient-to-t from-black/60 via-black/30 to-transparent px-6 pt-12 text-center opacity-0">
           <h2 className="mx-auto max-w-xl text-3xl font-extrabold text-white drop-shadow sm:text-4xl">Explore homes worth coming home to.</h2>
         </div>
         <CardScrollbars leftThumbRef={leftThumbRef} rightThumbRef={rightThumbRef} />

@@ -70,6 +70,10 @@ export default function GlassDoorReveal() {
       // End distance is card height times the multiplier, not a
       // percentage of the trigger, so the timeline runs exactly 0 to 1
       // over the pin distance even though the trigger is now taller.
+      // Multipliers are a third longer than the originals (6/4.8/3.6),
+      // William's choice on 2026-12-01: keep the scrub, longer
+      // distance, so a fast swipe moves the animation less and the
+      // card is less likely to sit mid-blend.
       const build = (multiplier: number) => {
         const tl = gsap.timeline({
           scrollTrigger: {
@@ -99,9 +103,9 @@ export default function GlassDoorReveal() {
         // always sit at the same position and follow pinned progress.
         tl.to([leftThumbRef.current, rightThumbRef.current], { yPercent: 300, ease: 'none', duration: tl.duration() }, 0);
       };
-      mm.add('(min-width: 1024px)', () => build(6));
-      mm.add('(min-width: 640px) and (max-width: 1023px)', () => build(4.8));
-      mm.add('(max-width: 639px)', () => build(3.6));
+      mm.add('(min-width: 1024px)', () => build(8));
+      mm.add('(min-width: 640px) and (max-width: 1023px)', () => build(6.4));
+      mm.add('(max-width: 639px)', () => build(4.8));
     }, section);
     return () => {
       ctx.revert();
@@ -156,7 +160,7 @@ export default function GlassDoorReveal() {
         </div>
         <div className="absolute inset-x-0 top-0 z-10 h-2 bg-[#2b2f33]" />
         <div className="absolute inset-x-0 bottom-0 z-10 h-2 bg-[#2b2f33]" />
-        <div ref={headingRef} className="absolute inset-x-0 bottom-12 px-6 text-center opacity-0">
+        <div ref={headingRef} className="absolute inset-x-0 bottom-12 bg-gradient-to-t from-black/60 via-black/30 to-transparent px-6 pt-12 text-center opacity-0">
           <h2 className="mx-auto max-w-xl text-2xl font-extrabold text-white drop-shadow sm:text-5xl">{"There's a place waiting for you."}</h2>
           <p className="mx-auto mt-3 max-w-md text-white/90 drop-shadow">{"Explore exceptional homes in locations you'll love."}</p>
         </div>
