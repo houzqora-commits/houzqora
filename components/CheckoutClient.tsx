@@ -5,12 +5,12 @@ import { useRouter } from 'next/navigation';
 import { eur, type Property } from '@/lib/properties';
 import { fetchBookings, getCurrentUser, setPendingPath, upsertBooking, type AppUser } from '@/lib/queries';
 import { discountedFee, fetchDiscountState, isDiscountActive } from '@/lib/discount';
+import { isValidEmail } from '@/lib/validate';
 import { supabase } from '@/lib/supabase';
+import { viewingSlots } from '@/lib/slots';
 import InspectionFee from '@/components/InspectionFee';
 import AgentLink from '@/components/AgentLink';
 import Spinner from '@/components/Spinner';
-
-const SLOTS = ['Thu 10:00', 'Fri 14:30', 'Sat 11:00'];
 
 type Receipt = {
   ref: string;
@@ -44,26 +44,37 @@ export default function CheckoutClient({ p }: { p: Property }) {
   const [showForm, setShowForm] = useState(false);
   const [intent, setIntent] = useState<'buy' | 'rent' | ''>('');
   const [slot, setSlot] = useState('');
+  // The slot list is fixed when the page loads, so the pills never
+  // shift if the clock crosses a slot boundary mid-session.
+  const [slots] = useState(() => viewingSlots());
   const [whatsapp, setWhatsapp] = useState(false);
   const [call, setCall] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [feeToSave, setFeeToSave] = useState(p.fee);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [payConfig, setPayConfig] = useState({ onepay: false, norpo: false });
+  const [payConfigError, setPayConfigError] = useState(false);
   const [payBusy, setPayBusy] = useState<'onepay' | 'norpo' | null>(null);
   const [payError, setPayError] = useState('');
 
   useEffect(() => {
-    fetch('/api/payments/config')
-      .then((r) => r.json())
-      .then((c) => setPayConfig({ onepay: !!c.onepay, norpo: !!c.norpo }))
-      .catch(() => {});
     (async () => {
-      const u = await getCurrentUser();
+      // Payment config and the signed-in user load in parallel, and
+      // the page only renders once both have settled, so the payment
+      // choice never flashes the wrong options. A failed config
+      // fetch is reported instead of silently hiding the buttons.
+      const [config, u] = await Promise.all([
+        fetch('/api/payments/config')
+          .then((r) => r.json())
+          .then((c) => ({ onepay: !!c.onepay, norpo: !!c.norpo }))
+          .catch(() => null),
+        getCurrentUser(),
+      ]);
+      if (config) setPayConfig(config);
+      else setPayConfigError(true);
       setUser(u);
       if (u) {
         setName(u.name || '');
@@ -73,12 +84,10 @@ export default function CheckoutClient({ p }: { p: Property }) {
         const current = bookings[p.slug] || { paid: false, slot: '' };
         setBooking(current);
         await upsertBooking(u.id, p.slug, current);
-        const state = await fetchDiscountState(u.id);
-        if (isDiscountActive(state, Date.now())) setFeeToSave(discountedFee(p.fee));
       }
       setChecked(true);
     })();
-  }, [p.slug, p.fee]);
+  }, [p.slug]);
 
   if (!checked) return <p className="mt-6 flex items-center gap-2"><Spinner />Loading checkout...</p>;
 
@@ -165,10 +174,17 @@ export default function CheckoutClient({ p }: { p: Property }) {
     setError('');
     if (!intent) { setError('Choose buy or rent.'); return; }
     if (!name.trim()) { setError('Add your name.'); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Add a valid email.'); return; }
+    if (!isValidEmail(email)) { setError('Add a valid email.'); return; }
     if (!user) return;
     setBusy(true);
     try {
+      // The fee is read fresh here, not cached when the page loaded,
+      // so the PDF always agrees with the fee on the card. A discount
+      // claimed after the page loaded (the banner sits above every
+      // page) used to leave the PDF at the full price while the card
+      // showed the discounted one.
+      const discountState = await fetchDiscountState(user.id);
+      const fee = isDiscountActive(discountState, Date.now()) ? discountedFee(p.fee) : p.fee;
       const r: Receipt = {
         ref: makeRef(),
         intent,
@@ -178,7 +194,7 @@ export default function CheckoutClient({ p }: { p: Property }) {
         name: name.trim(),
         email: email.trim().toLowerCase(),
         phone: phone.trim(),
-        fee: feeToSave,
+        fee,
       };
       await buildPdf(r);
       if (slot) {
@@ -216,10 +232,14 @@ export default function CheckoutClient({ p }: { p: Property }) {
 
   const input = "mt-1 block w-full rounded-xl border border-line px-3 py-2.5 text-sm outline-none";
   const label = "block text-xs font-extrabold text-velvet";
+  // A real choice only exists when at least one online option is on.
+  // Otherwise the question "How do you want to pay?" has one answer,
+  // so it is not asked.
+  const hasGateway = payConfig.onepay || payConfig.norpo;
   const option = (selected: boolean) =>
     `btn-press rounded-full px-4 py-2.5 text-sm font-bold ${selected ? 'bg-velvet text-white' : 'border border-line bg-white text-velvet'}`;
 
-  // Authority to pay generated: show the instruction and the button to the
+  // Authority to pay generated: show the receipt and the button to the
   // agents page. The agents page builds the WhatsApp draft from
   // the authority to pay, so the agent hears buy or rent plus the
   // reference.
@@ -228,7 +248,6 @@ export default function CheckoutClient({ p }: { p: Property }) {
     return (
       <div className="rounded-2xl border border-line bg-white p-6">
         <h2 className="text-xl font-extrabold text-velvet">Your authority to pay is downloaded.</h2>
-        <p className="mt-2 text-sm text-muted">Send the authority to pay to your agent on WhatsApp. Open the chat, attach the file, and send it.</p>
         <div className="mt-4 space-y-2 text-sm">
           <p className="flex justify-between"><span>Authority to pay</span><b>{receipt.ref}</b></p>
           <p className="flex justify-between"><span>House</span><b>{p.title}</b></p>
@@ -256,26 +275,28 @@ export default function CheckoutClient({ p }: { p: Property }) {
 
       {!showForm ? (
         <div className="mt-4 space-y-3">
-          <p className={label}>How do you want to pay?</p>
+          {hasGateway && <p className={label}>How do you want to pay?</p>}
           {payConfig.onepay && (
-            <button onClick={() => payWith('onepay')} disabled={payBusy !== null} className="btn-press flex w-full items-center justify-center gap-2 rounded-full bg-velvet px-5 py-3 font-bold text-white disabled:opacity-60">
+            <button onClick={() => payWith('onepay')} disabled={payBusy !== null} className="btn-press flex w-full items-center justify-center gap-2 rounded-full bg-strawberry px-5 py-3 font-bold text-white disabled:opacity-60">
               {payBusy === 'onepay' && <Spinner />}
               {payBusy === 'onepay' ? 'Starting card payment...' : 'Pay by card'}
             </button>
           )}
           {payConfig.norpo && (
-            <button onClick={() => payWith('norpo')} disabled={payBusy !== null} className="btn-press flex w-full items-center justify-center gap-2 rounded-full bg-velvet px-5 py-3 font-bold text-white disabled:opacity-60">
+            <button onClick={() => payWith('norpo')} disabled={payBusy !== null} className="btn-press flex w-full items-center justify-center gap-2 rounded-full bg-strawberry px-5 py-3 font-bold text-white disabled:opacity-60">
               {payBusy === 'norpo' && <Spinner />}
               {payBusy === 'norpo' ? 'Starting iDEAL payment...' : 'Pay by iDEAL'}
             </button>
           )}
-          <button onClick={() => setShowForm(true)} className="btn-press flex w-full items-center justify-center rounded-full bg-strawberry px-5 py-3 font-bold text-white">
+          {payConfigError && <p className="text-sm font-bold text-strawberry">Online payment is unavailable right now.</p>}
+          <button onClick={() => setShowForm(true)} className="btn-press flex w-full items-center justify-center rounded-full border border-line bg-white px-5 py-3 font-bold text-velvet">
             Fill form
           </button>
           {payError && <p className="text-sm font-bold text-strawberry">{payError}</p>}
         </div>
       ) : (
         <div className="mt-5 space-y-5">
+          <button type="button" onClick={() => setShowForm(false)} className="btn-press rounded-full border border-line bg-white px-4 py-2 text-sm font-bold text-velvet">Back to payment options</button>
           <div>
             <p className={label}>Buy or rent</p>
             <div className="mt-2 flex gap-3">
@@ -286,7 +307,7 @@ export default function CheckoutClient({ p }: { p: Property }) {
           <div>
             <p className={label}>Viewing slot</p>
             <div className="mt-2 flex flex-wrap gap-3">
-              {SLOTS.map((s) => (
+              {slots.map((s) => (
                 <button key={s} type="button" onClick={() => setSlot(slot === s ? '' : s)} className={option(slot === s)}>{s}</button>
               ))}
             </div>
