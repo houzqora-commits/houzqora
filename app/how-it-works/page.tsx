@@ -3,7 +3,7 @@ export default function HowItWorks() {
     ['1', 'Browse properties', 'Explore available houses and compare prices, cities, and sizes.'],
     ['2', 'Choose a property', 'View the details, the inspection fee, and the amount needed to secure it.'],
     ['3', 'Confirm inspection', 'Confirm your inspection and the fee for arranging it.'],
-    ['4', 'Arrange your inspection', 'Receive confirmation and instructions, pick a viewing slot in My homes, and decide after viewing.'],
+    ['4', 'Arrange your inspection', 'Receive confirmation and instructions, pick a viewing slot in Bookings, and decide after viewing.'],
   ];
   return (
     <div className="max-w-3xl">
