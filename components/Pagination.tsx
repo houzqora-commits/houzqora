@@ -22,7 +22,7 @@ export default function Pagination({
         type="button"
         disabled={page === 1}
         onClick={() => onPage(page - 1)}
-        className="btn-press rounded-full border border-line bg-white px-4 py-2 text-sm font-bold text-velvet disabled:opacity-50"
+        className="btn-press rounded-full border border-line bg-white px-4 py-3 text-sm font-bold text-velvet disabled:opacity-50"
       >
         Previous
       </button>
@@ -31,24 +31,25 @@ export default function Pagination({
           type="button"
           onClick={() => onPage(page - 1)}
           aria-label={`Go to page ${page - 1}`}
-          className="btn-press flex h-8 w-8 items-center justify-center rounded-full border border-line bg-white text-xs font-bold text-velvet"
+          className="btn-press flex h-11 w-11 items-center justify-center rounded-full border border-line bg-white text-xs font-bold text-velvet"
         >
           {page - 1}
         </button>
       )}
-      <button
-        type="button"
+      {/* The current page is a label, not a button: tapping it
+          used to do nothing, which read as broken. */}
+      <span
         aria-current="page"
-        className="flex h-10 w-10 items-center justify-center rounded-full bg-velvet text-sm font-bold text-white"
+        className="flex h-11 w-11 items-center justify-center rounded-full bg-velvet text-sm font-bold text-white"
       >
         {page}
-      </button>
+      </span>
       {page < totalPages && (
         <button
           type="button"
           onClick={() => onPage(page + 1)}
           aria-label={`Go to page ${page + 1}`}
-          className="btn-press flex h-8 w-8 items-center justify-center rounded-full border border-line bg-white text-xs font-bold text-velvet"
+          className="btn-press flex h-11 w-11 items-center justify-center rounded-full border border-line bg-white text-xs font-bold text-velvet"
         >
           {page + 1}
         </button>
@@ -57,7 +58,7 @@ export default function Pagination({
         type="button"
         disabled={page === totalPages}
         onClick={() => onPage(page + 1)}
-        className="btn-press rounded-full border border-line bg-white px-4 py-2 text-sm font-bold text-velvet disabled:opacity-50"
+        className="btn-press rounded-full border border-line bg-white px-4 py-3 text-sm font-bold text-velvet disabled:opacity-50"
       >
         Next
       </button>
