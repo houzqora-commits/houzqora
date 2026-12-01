@@ -74,3 +74,19 @@ video {
   100% { box-shadow: 0 0 0 0 rgba(230, 59, 78, 0); }
 }
 .live-dot { animation: pulse-dot 2s infinite; }
+
+/* Visible keyboard focus everywhere. Many inputs carry
+   outline-none, so this rule uses element selectors to win over
+   that class. The white ring keeps the strawberry outline readable
+   on dark surfaces too, and :focus-visible means mouse users never
+   see it. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #E63B4E;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
