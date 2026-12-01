@@ -7,9 +7,9 @@ import PlaceSearch from './PlaceSearch';
 import Pagination from './Pagination';
 import { useReturnHome } from './useReturnHome';
 import { eur, type Property } from '@/lib/properties';
+import { citiesFrom } from '@/lib/cities';
 import { fetchProperties, fetchSavedSlugs, getCurrentUser, toggleSavedSlug, type AppUser } from '@/lib/queries';
 
-const cities = ['All', 'Alkmaar', 'Amersfoort', 'Amsterdam', 'Arnhem', 'Breda', 'Delft', 'Dordrecht', 'Eindhoven', 'Enschede', 'Gouda', 'Groningen', 'Haarlem', 'Leiden', 'Maastricht', 'Nijmegen', 'Rotterdam', 'The Hague', 'Tilburg', 'Utrecht', 'Zwolle'];
 const bedroomOptions = ['Any', '1', '2', '3+'];
 // Rent ranges match the homes actually listed (1490 to 3400 a month).
 // The old 800 to 1700 options were left over from before the prices
@@ -21,6 +21,8 @@ export default function DashboardClient({ initialPage }: { initialPage: number }
   const [user, setUser] = useState<AppUser | null>(null);
   const [properties, setProperties] = useState<Property[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [search, setSearch] = useState('');
   const [city, setCity] = useState('All');
   const [beds, setBeds] = useState('Any');
@@ -64,18 +66,29 @@ export default function DashboardClient({ initialPage }: { initialPage: number }
       // check. Start both at once, show the homes as soon as
       // both are in, then fill in the saved marks afterwards
       // instead of holding the whole dashboard for them.
-      const [u, props] = await Promise.all([getCurrentUser(), fetchProperties()]);
-      if (cancelled) return;
-      setUser(u);
-      setProperties(props);
-      setLoaded(true);
-      if (u) {
-        const s = await fetchSavedSlugs(u.id);
-        if (!cancelled) setSaved(s);
+      // A database failure is a failure, not an empty list: the
+      // dashboard says so and offers a retry, instead of showing
+      // "No homes found" for homes that never arrived.
+      setLoadError(false);
+      setLoaded(false);
+      try {
+        const [u, props] = await Promise.all([getCurrentUser(), fetchProperties()]);
+        if (cancelled) return;
+        setUser(u);
+        setProperties(props);
+        setLoaded(true);
+        if (u) {
+          const s = await fetchSavedSlugs(u.id);
+          if (!cancelled) setSaved(s);
+        }
+      } catch {
+        if (cancelled) return;
+        setLoadError(true);
+        setLoaded(true);
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [retryCount]);
 
   const places = useMemo(() => {
     const seen = new Set<string>();
@@ -90,6 +103,10 @@ export default function DashboardClient({ initialPage }: { initialPage: number }
     });
     return list;
   }, [properties]);
+
+  // Cities with at least one home, from the homes themselves, so
+  // a new city in the database appears in the filter.
+  const cities = useMemo(() => ['All', ...citiesFrom(properties)], [properties]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -133,6 +150,16 @@ export default function DashboardClient({ initialPage }: { initialPage: number }
   };
 
   if (!loaded) return <p className="mt-6">Loading dashboard...</p>;
+
+  if (loadError) {
+    return (
+      <div className="mt-6 rounded-2xl border border-line bg-white p-6">
+        <h2 className="text-xl font-extrabold text-velvet">Could not load homes</h2>
+        <p className="mt-2 text-sm text-muted">The homes could not be loaded. Check your connection and try again.</p>
+        <button onClick={() => setRetryCount((n) => n + 1)} className="btn-press mt-4 rounded-full bg-strawberry px-5 py-3 font-bold text-white">Try again</button>
+      </div>
+    );
+  }
 
   if (!user) {
     return (
