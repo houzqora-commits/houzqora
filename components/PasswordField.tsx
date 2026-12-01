@@ -10,17 +10,19 @@ export default function PasswordField({
   onChange,
   placeholder,
   disabled = false,
+  label = 'Password',
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
+  label?: string;
 }) {
   const [show, setShow] = useState(false);
 
   return (
     <label className="mt-3 block text-xs font-extrabold text-velvet">
-      Password
+      {label}
       <span className="relative mt-1 block">
         <input
           type={show ? 'text' : 'password'}
