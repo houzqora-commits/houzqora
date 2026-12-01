@@ -64,6 +64,10 @@ export default function WindowReveal() {
       // End distance is card height times the multiplier, not a
       // percentage of the trigger, so the timeline runs exactly 0 to 1
       // over the pin distance even though the trigger is now taller.
+      // Multipliers are a third longer than the originals (6/4.8/3.6),
+      // William's choice on 2026-12-01: keep the scrub, longer
+      // distance, so a fast swipe moves the animation less and the
+      // card is less likely to sit mid-blend.
       const build = (multiplier: number) => {
         const tl = gsap.timeline({
           scrollTrigger: {
@@ -84,9 +88,9 @@ export default function WindowReveal() {
         // always sit at the same position and follow pinned progress.
         tl.to([leftThumbRef.current, rightThumbRef.current], { yPercent: 300, ease: 'none', duration: tl.duration() }, 0);
       };
-      mm.add('(min-width: 1024px)', () => build(6));
-      mm.add('(min-width: 640px) and (max-width: 1023px)', () => build(4.8));
-      mm.add('(max-width: 639px)', () => build(3.6));
+      mm.add('(min-width: 1024px)', () => build(8));
+      mm.add('(min-width: 640px) and (max-width: 1023px)', () => build(6.4));
+      mm.add('(max-width: 639px)', () => build(4.8));
     }, section);
     return () => {
       ctx.revert();
