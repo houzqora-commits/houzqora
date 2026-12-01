@@ -68,7 +68,7 @@ export async function POST(req: Request) {
     const payment = await createGatewayPayment(gateway, {
       amountCents: fee * 100,
       reference: `${user.id}:${slug}`,
-      returnUrl: `${siteUrl}/bookings`,
+      returnUrl: `${siteUrl}/bookings?payment=pending&slug=${encodeURIComponent(slug)}`,
       email: user.email || undefined,
     });
     return NextResponse.json({ url: payment.checkoutUrl });
