@@ -11,14 +11,15 @@ const u = (id: string) =>
   `https://images.unsplash.com/${id}?w=1600&q=80&auto=format&fit=crop`;
 
 /*
- * Refresh only image pools.
+ * Image pools, one pick per day.
  * The server renders the first image in each pool, so server and client
- * match on first paint. On client mount, one option is picked at random
- * and stored in state. That pick never changes during scrolling, on
- * hover, or on any timer, so the image only changes on the next page
- * refresh. There is no hydration mismatch because the random pick
- * happens in a layout effect, after hydration but before first
- * paint, so the server image never visibly flashes and swaps.
+ * match on first paint. On client mount, the pick for today is chosen
+ * in a layout effect, after hydration but before first paint, so the
+ * server image never visibly flashes and swaps. The pick is the day
+ * count since the epoch, so it is the same on every refresh all day
+ * and only changes the next day. It used to be random on every
+ * refresh, so the cards showed a different photo each time the page
+ * loaded.
  */
 export type CameraPair = {
   exterior: string;
@@ -56,7 +57,7 @@ export const cameraPairs: CameraPair[] = [
 
 /*
  * Plain wall textures for WindowReveal, not house exteriors.
- * Four options, picked only on page refresh by useRefreshPick.
+ * Four options, one pick per day by useRefreshPick.
  * 1 mosaic tiles, 2 white brick, 3 dark brick, 4 grey concrete
  * blocks. These are William's own uploads, stored as files in
  * public/walls and used exactly as he sent them, so they ship
@@ -111,7 +112,9 @@ export function useRefreshPick<T>(pool: readonly T[]): T {
   const [pick, setPick] = useState<T>(pool[0]);
   useIsomorphicLayoutEffect(() => {
     if (pool.length > 1) {
-      setPick(pool[Math.floor(Math.random() * pool.length)]);
+      // One pick per day, not per refresh: the day count since the
+      // epoch, so the same photo shows all day and changes tomorrow.
+      setPick(pool[Math.floor(Date.now() / 86400000) % pool.length]);
     }
   }, [pool]);
   return pick;
