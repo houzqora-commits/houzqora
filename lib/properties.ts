@@ -20,16 +20,10 @@ export type Property = {
 };
 
 // No seed list any more, on purpose. The Supabase properties table
-// is the only source of homes. If it fails to load, the app shows
-// an empty state or a not found page, instead of stale prices from
-// a hard coded list that could drift away from the database.
-// The type and the eur helper stay, everything else reads the table.
-export const properties: Property[] = [];
-
-export function getProperty(slug: string) {
-  return properties.find((p) => p.slug === slug);
-}
-
+// is the only source of homes, so a failed load reads as empty or
+// not found, instead of stale prices from a hard coded list that
+// could drift away from the database. The type and the eur helper
+// stay, everything else reads the table.
 export function eur(n: number) {
   return '€' + n.toLocaleString('en-US');
 }
