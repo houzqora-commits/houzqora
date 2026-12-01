@@ -6,10 +6,11 @@ import PlaceSearch from './PlaceSearch';
 import Pagination from './Pagination';
 import { useReturnHome } from './useReturnHome';
 import { supabase } from '@/lib/supabase';
+import { citiesFrom } from '@/lib/cities';
 import { getCurrentUser } from '@/lib/queries';
 import type { Property } from '@/lib/properties';
 
-export default function FilterGrid({ properties, initialPage }: { properties: Property[]; initialPage: number }) {
+export default function FilterGrid({ properties, initialPage, loadFailed = false }: { properties: Property[]; initialPage: number; loadFailed?: boolean }) {
   const [city, setCity] = useState('All');
   const [beds, setBeds] = useState('All');
   const [sort, setSort] = useState('newest');
@@ -20,7 +21,9 @@ export default function FilterGrid({ properties, initialPage }: { properties: Pr
   // address directly instead of asking the server, so the list
   // changes at once with no loading flash in between.
   const [page, setPage] = useState(initialPage);
-  const pageSize = 4;
+  // Six per page, not four: the grid is three columns on desktop,
+  // so four left a lone card on row two.
+  const pageSize = 6;
 
   const writePageToAddress = (n: number, replace = false) => {
     const params = new URLSearchParams(window.location.search);
@@ -58,10 +61,14 @@ export default function FilterGrid({ properties, initialPage }: { properties: Pr
     return list;
   }, [properties]);
 
+  // Cities with at least one home, from the homes themselves, so
+  // a new city in the database appears in the filter.
+  const cities = useMemo(() => citiesFrom(properties), [properties]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     let list = properties.filter((p) => city === 'All' || p.city === city);
-    if (beds !== 'All') list = list.filter((p) => String(p.bedrooms) === beds);
+    if (beds !== 'All') list = list.filter((p) => (beds === '3+' ? p.bedrooms >= 3 : String(p.bedrooms) === beds));
     if (q) list = list.filter((p) => [p.title, p.city, p.neighbourhood].join(' ').toLowerCase().includes(q));
     if (sort === 'low') list = [...list].sort((a, b) => a.rent - b.rent);
     if (sort === 'high') list = [...list].sort((a, b) => b.rent - a.rent);
@@ -127,13 +134,13 @@ export default function FilterGrid({ properties, initialPage }: { properties: Pr
               <label className="block text-xs font-extrabold uppercase tracking-wide text-muted">
                 City
                 <select value={city} onChange={(e) => setCity(e.target.value)} className="mt-1 block w-full border-0 bg-transparent text-sm font-bold text-ink outline-none">
-                  <option>All</option><option>Alkmaar</option><option>Amersfoort</option><option>Amsterdam</option><option>Arnhem</option><option>Breda</option><option>Delft</option><option>Dordrecht</option><option>Eindhoven</option><option>Enschede</option><option>Gouda</option><option>Groningen</option><option>Haarlem</option><option>Leiden</option><option>Maastricht</option><option>Nijmegen</option><option>Rotterdam</option><option>The Hague</option><option>Tilburg</option><option>Utrecht</option><option>Zwolle</option>
+                  <option>All</option>{cities.map((c) => <option key={c}>{c}</option>)}
                 </select>
               </label>
               <label className="block text-xs font-extrabold uppercase tracking-wide text-muted">
                 Bedrooms
                 <select value={beds} onChange={(e) => setBeds(e.target.value)} className="mt-1 block w-full border-0 bg-transparent text-sm font-bold text-ink outline-none">
-                  <option>All</option><option value="1">1 bedroom</option><option value="2">2 bedrooms</option><option value="3">3 bedrooms</option>
+                  <option>All</option><option value="1">1 bedroom</option><option value="2">2 bedrooms</option><option value="3+">3+ bedrooms</option>
                 </select>
               </label>
               <label className="block text-xs font-extrabold uppercase tracking-wide text-muted">
@@ -147,10 +154,17 @@ export default function FilterGrid({ properties, initialPage }: { properties: Pr
           </>
         )}
       </div>
-      {filtered.length === 0 ? (
+      {loadFailed ? (
+        <div className="mt-6 rounded-2xl border border-line bg-white p-6">
+          <h2 className="text-xl font-extrabold text-velvet">Could not load homes</h2>
+          <p className="mt-2 text-sm text-muted">The homes could not be loaded. Check your connection and try again.</p>
+          <button onClick={() => window.location.reload()} className="btn-press mt-4 rounded-full bg-strawberry px-5 py-3 font-bold text-white">Try again</button>
+        </div>
+      ) : filtered.length === 0 ? (
         <p className="mt-6 rounded-2xl border border-line bg-white p-6 text-center">No homes match that filter yet. Try clearing the filters.</p>
       ) : (
         <>
+          <p className="mt-4 text-sm font-bold text-velvet">{filtered.length} {filtered.length === 1 ? 'home' : 'homes'}</p>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {pageHomes.map((p, i) => <PropertyCard key={p.slug} p={p} index={((safePage - 1) * pageSize + i) % 3} gateToLogin={!userId} />)}
           </div>
