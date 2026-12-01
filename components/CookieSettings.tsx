@@ -79,26 +79,6 @@ export default function CookieSettings() {
             <Toggle label="Preference storage" checked={prefs.preferences} onChange={(next) => { setPrefs({ ...prefs, preferences: next }); setSaved(false); }} />
           </div>
         </div>
-
-        <div className="rounded-2xl border border-line bg-white p-5">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="font-bold text-velvet">Analytics</p>
-              <p className="mt-1 text-sm text-muted">Not used. HOUZQORA does not run analytics cookies. Turning this on changes nothing until we add analytics and update the Cookie Policy.</p>
-            </div>
-            <Toggle label="Analytics cookies" checked={prefs.analytics} onChange={(next) => { setPrefs({ ...prefs, analytics: next }); setSaved(false); }} />
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-line bg-white p-5">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="font-bold text-velvet">Marketing</p>
-              <p className="mt-1 text-sm text-muted">Not used. HOUZQORA does not run advertising cookies and does not track you across other sites.</p>
-            </div>
-            <Toggle label="Marketing cookies" checked={prefs.marketing} onChange={(next) => { setPrefs({ ...prefs, marketing: next }); setSaved(false); }} />
-          </div>
-        </div>
       </div>
 
       {saved && <p className="mt-4 rounded-2xl border border-line bg-white p-4 text-sm font-bold text-velvet">Your cookie choices have been saved on this device.</p>}
