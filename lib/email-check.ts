@@ -1,6 +1,7 @@
 'use server';
 
 import { getAdminSupabase } from './admin-supabase';
+import { isValidEmail } from './validate';
 
 // Signup check: one email, one account.
 //
@@ -24,7 +25,7 @@ export async function checkEmailTaken(
   rawEmail: string,
 ): Promise<{ taken: boolean; error?: string }> {
   const email = rawEmail.trim().toLowerCase();
-  if (!email.includes('@')) {
+  if (!isValidEmail(email)) {
     return { taken: false, error: 'Please enter a valid email.' };
   }
 

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { requestPasswordReset } from '@/lib/reset-password';
+import { isValidEmail } from '@/lib/validate';
 import Spinner from '@/components/Spinner';
 
 export default function ForgotPassword() {
@@ -12,7 +13,7 @@ export default function ForgotPassword() {
 
   const submit = async () => {
     setError('');
-    if (!email.includes('@')) { setError('Please enter a valid email.'); return; }
+    if (!isValidEmail(email)) { setError('Please enter a valid email.'); return; }
     setBusy(true);
     try {
       // The reset link lands on /reset-password, which is covered

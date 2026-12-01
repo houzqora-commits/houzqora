@@ -1,6 +1,7 @@
 'use server';
 
 import { getAdminSupabase } from './admin-supabase';
+import { isValidEmail } from './validate';
 
 // Password reset, with an account check first.
 //
@@ -29,7 +30,7 @@ export async function requestPasswordReset(
   redirectTo: string,
 ): Promise<{ ok: boolean; error?: string }> {
   const email = rawEmail.trim().toLowerCase();
-  if (!email.includes('@') || !email.includes('.')) {
+  if (!isValidEmail(email)) {
     return { ok: false, error: 'Please enter a valid email.' };
   }
   if (!redirectTo.startsWith('http')) {
