@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { clearPendingPath, clearPendingSlug, ensureProfile, fetchBookings, getCurrentUser, getPendingPath, getPendingSlug, upsertBooking } from '@/lib/queries';
 import { checkEmailTaken } from '@/lib/email-check';
+import { isValidEmail } from '@/lib/validate';
 import PasswordField from '@/components/PasswordField';
 import Spinner from '@/components/Spinner';
 import CountryCodePicker, { COUNTRY_CODES, type CountryCode } from '@/components/CountryCodePicker';
@@ -16,10 +17,15 @@ export default function AuthForm({ mode, initialEmail }: { mode: 'signup' | 'log
   const [country, setCountry] = useState<CountryCode>(COUNTRY_CODES[0]);
   const [email, setEmail] = useState(initialEmail ?? '');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
   const [emailExists, setEmailExists] = useState(false);
   const [showConfirmPopup, setShowConfirmPopup] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
+  const [resendSent, setResendSent] = useState(false);
+  const [needsConfirm, setNeedsConfirm] = useState(false);
 
   // A visitor who is already signed in has no business on the
   // login or signup form: pressing back after logging in should
@@ -52,9 +58,11 @@ export default function AuthForm({ mode, initialEmail }: { mode: 'signup' | 'log
     submitted.current = true;
     setError('');
     setEmailExists(false);
-    if (!email.includes('@')) { setError('Please enter a valid email.'); return; }
+    if (!isValidEmail(email)) { setError('Please enter a valid email.'); return; }
     if (password.length < 6) { setError('Password needs at least 6 characters.'); return; }
+    if (mode === 'signup' && password !== confirmPassword) { setError('Passwords do not match.'); return; }
     if (mode === 'signup' && !name.trim()) { setError('Please enter your full name.'); return; }
+    if (mode === 'signup' && !agreed) { setError('Please agree to the Terms and Privacy Policy.'); return; }
     setBusy(true);
     try {
       // Full international number: the constant +code from the
@@ -114,7 +122,10 @@ export default function AuthForm({ mode, initialEmail }: { mode: 'signup' | 'log
         }
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-        if (signInError) throw signInError;
+        if (signInError) {
+          if (/not confirmed/i.test(signInError.message)) setNeedsConfirm(true);
+          throw signInError;
+        }
       }
       const user = await getCurrentUser();
       // On login there is no phone field, so phone is empty here.
@@ -145,6 +156,30 @@ export default function AuthForm({ mode, initialEmail }: { mode: 'signup' | 'log
     }
   };
 
+  // The confirmation email is the only way in after signup, and it
+  // does not always arrive. Without a resend, a user whose email
+  // never landed is stuck. Supabase rate-limits resends, so a
+  // repeat tap just reports its error.
+  const resendConfirmation = async () => {
+    if (!isValidEmail(email)) { setError('Please enter a valid email.'); return; }
+    setError('');
+    setResendSent(false);
+    setResendBusy(true);
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: `${window.location.origin}/login?email=${encodeURIComponent(email.trim())}` },
+      });
+      if (resendError) throw resendError;
+      setResendSent(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not resend the email. Please try again.');
+    } finally {
+      setResendBusy(false);
+    }
+  };
+
   return (
     <>
     <div className="rounded-2xl border border-line bg-white p-6">
@@ -161,6 +196,15 @@ export default function AuthForm({ mode, initialEmail }: { mode: 'signup' | 'log
       )}
       <label className="mt-3 block text-xs font-extrabold text-velvet">Email<input value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} placeholder="you@example.com" className="mt-1 block w-full rounded-xl border border-line px-3 py-2.5 text-sm outline-none" /></label>
       <PasswordField value={password} onChange={setPassword} placeholder="At least 6 characters" disabled={busy} />
+      {mode === 'signup' && (
+        <PasswordField value={confirmPassword} onChange={setConfirmPassword} label="Confirm password" placeholder="Type your password again" disabled={busy} />
+      )}
+      {mode === 'signup' && (
+        <label className="mt-3 flex items-start gap-2 text-sm font-bold text-velvet">
+          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} disabled={busy} className="mt-0.5 h-5 w-5 shrink-0" />
+          <span>I agree to the <a href="/terms" className="underline">Terms</a> and <a href="/privacy-policy" className="underline">Privacy Policy</a>.</span>
+        </label>
+      )}
       {mode === 'login' && (
         <p className="mt-2 text-right text-sm">
           <a href="/forgot-password" className="font-bold text-velvet">Forgot password?</a>
@@ -175,6 +219,14 @@ export default function AuthForm({ mode, initialEmail }: { mode: 'signup' | 'log
             </>
           )}
         </p>
+      )}
+      {mode === 'login' && needsConfirm && (
+        <div className="mt-3">
+          <button onClick={resendConfirmation} disabled={resendBusy} className="btn-press w-full rounded-full border border-line bg-white px-5 py-3 font-bold text-velvet disabled:opacity-60">
+            {resendBusy ? 'Sending...' : 'Resend confirmation email'}
+          </button>
+          {resendSent && <p className="mt-2 text-sm font-bold text-green-700">Email sent again. Check your inbox.</p>}
+        </div>
       )}
       <button onClick={submit} disabled={busy} className="btn-press mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-strawberry px-5 py-3 font-bold text-white disabled:opacity-60">
         {busy && <Spinner />}
@@ -197,6 +249,10 @@ export default function AuthForm({ mode, initialEmail }: { mode: 'signup' | 'log
           <h2 className="mt-4 text-lg font-extrabold text-velvet">Check your email</h2>
           <p className="mt-2 text-sm text-muted">Check your email to confirm your account, then log in.</p>
           <button onClick={() => { setShowConfirmPopup(false); router.push('/login'); }} className="btn-press mt-5 w-full rounded-full border border-velvet px-5 py-3 font-bold text-velvet">Log in</button>
+          <button onClick={resendConfirmation} disabled={resendBusy} className="btn-press mt-3 w-full rounded-full border border-line bg-white px-5 py-3 font-bold text-velvet disabled:opacity-60">
+            {resendBusy ? 'Sending...' : 'Resend email'}
+          </button>
+          {resendSent && <p className="mt-3 text-sm font-bold text-green-700">Email sent again. Check your inbox.</p>}
         </div>
       </div>
     )}
