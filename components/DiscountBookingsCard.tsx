@@ -85,7 +85,7 @@ export default function DiscountBookingsCard() {
           <p className="mt-2 text-sm text-white/80">
             {state.claimed
               ? `Your inspection fees are ${DISCOUNT_PERCENT}% off, ends in ${formatCountdown(state, now)}`
-              : `${DISCOUNT_PERCENT}% off inspections, ends in ${formatCountdown(state, now)}`}
+              : `${DISCOUNT_PERCENT}% off inspections for 7 days`}
           </p>
         </div>
         {!state.claimed && (

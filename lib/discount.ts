@@ -15,6 +15,10 @@
 // - The 7 day window starts the first time the signed in user sees
 //   the banner.
 // - "Claim and use" activates the discount for the rest of that window.
+// - Before claim, the banner and the Bookings card say "for 7 days"
+//   and show no countdown: the window is already running, but a
+//   ticking clock for an offer the user has not accepted yet reads
+//   as pressure, not information. The countdown appears once claimed.
 // - The X only hides the banner for this session. It does not cancel
 //   the offer: the banner comes back when the user leaves the app and
 //   comes back in a new session, and the offer always stays visible
