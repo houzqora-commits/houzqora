@@ -24,7 +24,12 @@ export default function BookActions({ slug, title, city }: { slug: string; title
   const book = async () => {
     setBusy('book');
     try {
-      if (await ensureBooking()) router.push('/bookings');
+      // Book inspection goes to checkout, where the inspection is
+      // actually booked (slot, pay or fill form). It used to go to
+      // /bookings, but the shell booking it creates is unpaid with
+      // no slot, and Bookings used to hide those, so the user
+      // landed on "No active bookings".
+      if (await ensureBooking()) router.push(`/checkout/${slug}`);
     } finally {
       setBusy(null);
     }
