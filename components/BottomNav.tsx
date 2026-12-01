@@ -67,11 +67,17 @@ export default function BottomNav() {
   if (!userId) return null;
   if (pathname === '/' || pathname === '/login' || pathname === '/signup') return null;
   return (
-    <nav
-      aria-label="Sections"
-      className="fixed left-1/2 z-50 w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2"
-      style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
-    >
+    <>
+      {/* The spacer lives here, not in the layout, so it only
+          exists when the fixed nav does. In the layout it left
+          96px of dead space under the footer on every page the
+          nav never appears on. */}
+      <div aria-hidden="true" className="h-24" />
+      <nav
+        aria-label="Sections"
+        className="fixed left-1/2 z-50 w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2"
+        style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
+      >
       <div className="grid grid-cols-4 gap-1 rounded-full border border-white/10 bg-velvetdark px-2 py-1.5 shadow-[0_18px_40px_rgba(61,11,20,0.45)]">
         {tabs.map((tab) => {
           const active = pathname === tab.href;
@@ -90,6 +96,7 @@ export default function BottomNav() {
           );
         })}
       </div>
-    </nav>
+      </nav>
+    </>
   );
 }
