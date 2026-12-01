@@ -11,6 +11,10 @@ import { DISCOUNT_PERCENT, discountedFee, fetchDiscountState, isDiscountActive }
 // detail page, checkout and bookings.
 export default function InspectionFee({ fee }: { fee: number }) {
   const [active, setActive] = useState(false);
+  // Until the discount state is known, show a placeholder, not the
+  // full price: the full fee flashed first, then slashed once the
+  // check landed, so a claimed discount read as a price change.
+  const [checked, setChecked] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -20,10 +24,14 @@ export default function InspectionFee({ fee }: { fee: number }) {
         // Signed out users have no discount, only a generic advert.
         if (!u) {
           setActive(false);
+          setChecked(true);
           return;
         }
         const state = await fetchDiscountState(u.id);
-        if (!cancelled) setActive(isDiscountActive(state, Date.now()));
+        if (!cancelled) {
+          setActive(isDiscountActive(state, Date.now()));
+          setChecked(true);
+        }
       });
     };
     refresh();
@@ -40,6 +48,7 @@ export default function InspectionFee({ fee }: { fee: number }) {
     };
   }, []);
 
+  if (!checked) return <span className="inline-block h-5 w-20 animate-pulse rounded bg-line" aria-hidden="true" />;
   if (!active) return <span>{eur(fee)}</span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
