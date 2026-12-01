@@ -1,12 +1,13 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { adminLogout } from '@/lib/admin-auth';
 import { createPropertyAdmin, deletePropertyAdmin, updatePropertyAdmin, uploadPropertyImageAdmin } from '@/lib/admin-actions';
 import { fetchAllProperties } from '@/lib/queries';
 import Spinner from '@/components/Spinner';
+import Pagination from '@/components/Pagination';
 import type { Property } from '@/lib/properties';
 
 const emptyForm: Property = {
@@ -108,6 +109,10 @@ function PropertyForm({ initial, editing, onSave, onCancel }: {
     const slug = editing || slugify(form.title);
     if (!slug) { setError('Give the house a title, so a slug can be made from it.'); return; }
     if (!form.title.trim() || !form.city.trim()) { setError('Title and city are required.'); return; }
+    if (form.images.length === 0) { setError('Add at least one photo before saving.'); return; }
+    // A house with a €0 rent or fee would list as free and break
+    // the booking math, so the money fields must be above zero.
+    if (form.rent <= 0 || form.fee <= 0 || form.securing <= 0) { setError('Rent, inspection fee and securing amount must be above €0.'); return; }
     const property: Property = {
       ...form,
       slug,
@@ -147,9 +152,9 @@ function PropertyForm({ initial, editing, onSave, onCancel }: {
         <label className={label}>Bathrooms<input type="number" value={form.bathrooms} onChange={(e) => set('bathrooms', Number(e.target.value))} className={input} /></label>
         <label className={label}>Toilets<input type="number" value={form.toilets} onChange={(e) => set('toilets', Number(e.target.value))} className={input} /></label>
         <label className={label}>Size (m2)<input type="number" value={form.sizeM2} onChange={(e) => set('sizeM2', Number(e.target.value))} className={input} /></label>
-        <label className={label}>Rent / month (€)<input type="number" value={form.rent} onChange={(e) => set('rent', Number(e.target.value))} className={input} /></label>
-        <label className={label}>Inspection fee (€)<input type="number" value={form.fee} onChange={(e) => set('fee', Number(e.target.value))} className={input} /></label>
-        <label className={label}>Amount to secure (€)<input type="number" value={form.securing} onChange={(e) => set('securing', Number(e.target.value))} className={input} /></label>
+        <label className={label}>Rent / month (€)<input type="number" min={1} value={form.rent} onChange={(e) => set('rent', Number(e.target.value))} className={input} /></label>
+        <label className={label}>Inspection fee (€)<input type="number" min={1} value={form.fee} onChange={(e) => set('fee', Number(e.target.value))} className={input} /></label>
+        <label className={label}>Amount to secure (€)<input type="number" min={1} value={form.securing} onChange={(e) => set('securing', Number(e.target.value))} className={input} /></label>
       </div>
       <label className={`${label} mt-3`}>Description<textarea value={form.description} onChange={(e) => set('description', e.target.value)} rows={4} className={input} /></label>
       <label className={`${label} mt-3`}>Amenities, separated by commas<textarea value={amenitiesText} onChange={(e) => setAmenitiesText(e.target.value)} rows={2} className={input} /></label>
@@ -174,10 +179,10 @@ function PropertyForm({ initial, editing, onSave, onCancel }: {
               <img src={url} alt="" className="h-24 w-32 rounded-xl border border-line object-cover" />
               {i === 0 && <span className="absolute left-1 top-1 rounded-full bg-velvet px-2 py-0.5 text-xs font-extrabold text-white">Cover</span>}
               <span className="absolute bottom-1 left-1 flex gap-1">
-                <button type="button" onClick={() => moveImage(i, -1)} disabled={i === 0} aria-label="Move photo left" className="btn-press rounded-full bg-white/90 px-2 py-0.5 text-xs font-bold text-velvet disabled:opacity-40">←</button>
-                <button type="button" onClick={() => moveImage(i, 1)} disabled={i === form.images.length - 1} aria-label="Move photo right" className="btn-press rounded-full bg-white/90 px-2 py-0.5 text-xs font-bold text-velvet disabled:opacity-40">→</button>
+                <button type="button" onClick={() => moveImage(i, -1)} disabled={i === 0} aria-label="Move photo left" className="btn-press flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-xs font-bold text-velvet disabled:opacity-40">←</button>
+                <button type="button" onClick={() => moveImage(i, 1)} disabled={i === form.images.length - 1} aria-label="Move photo right" className="btn-press flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-xs font-bold text-velvet disabled:opacity-40">→</button>
               </span>
-              <button type="button" onClick={() => removeImage(url)} className="btn-press absolute -right-2 -top-2 rounded-full bg-strawberry px-2 py-0.5 text-xs font-bold text-white">Remove</button>
+              <button type="button" onClick={() => removeImage(url)} className="btn-press absolute -right-2 -top-2 rounded-full bg-strawberry px-4 py-3.5 text-xs font-bold text-white">Remove</button>
             </div>
           ))}
         </div>
@@ -217,6 +222,16 @@ export default function AdminPanel({ initialProperties }: { initialProperties: P
       return [p.title, p.city, p.neighbourhood, p.slug].join(' ').toLowerCase().includes(q);
     });
   }, [list, search, cityFilter, availFilter]);
+
+  // Ten per page: the full list is 49 houses, and one long page
+  // buried the houses at the bottom. A filter change starts over
+  // at page 1.
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+  const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageHomes = visible.slice((safePage - 1) * pageSize, safePage * pageSize);
+  useEffect(() => { setPage(1); }, [search, cityFilter, availFilter]);
 
   const refresh = async () => {
     setList(await fetchAllProperties());
@@ -311,12 +326,15 @@ export default function AdminPanel({ initialProperties }: { initialProperties: P
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-extrabold text-velvet">Houses ({visible.length} of {list.length})</h2>
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search title, city, neighbourhood..."
-          className="min-w-0 flex-1 rounded-full border border-line bg-white px-4 py-2.5 text-sm outline-none"
-        />
+        <label className="flex min-w-0 flex-1 items-center gap-2 text-sm font-bold text-velvet">
+          Search
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Title, city, neighbourhood..."
+            className="min-w-0 flex-1 rounded-full border border-line bg-white px-4 py-2.5 text-sm font-normal outline-none"
+          />
+        </label>
         <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="rounded-full border border-line bg-white px-3 py-2.5 text-sm font-bold text-velvet outline-none">
           <option value="All">All cities</option>
           {cities.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -329,7 +347,7 @@ export default function AdminPanel({ initialProperties }: { initialProperties: P
       </div>
 
       <div className="mt-3 space-y-2">
-        {visible.map((p) => (
+        {pageHomes.map((p) => (
           <div key={p.slug} className="rounded-xl border border-line bg-white">
             <div className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
               {p.images[0] ? (
@@ -366,6 +384,7 @@ export default function AdminPanel({ initialProperties }: { initialProperties: P
           <p className="rounded-xl border border-line bg-white p-4 text-sm text-muted">No houses match that search.</p>
         )}
       </div>
+      <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
     </div>
   );
 }
