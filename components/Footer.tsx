@@ -1,20 +1,16 @@
-'use client';
-
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import AgentLink from './AgentLink';
 
+// One width everywhere: max-w-6xl, the same as the layout's main
+// content. It used to narrow to max-w-md on login and signup, so
+// the footer was a different width on different pages.
 export default function Footer() {
-  const pathname = usePathname();
-  // On login and signup the form is a narrow centred column, so the
-  // footer narrows to that same column instead of stretching wide.
-  const isAuthPage = pathname === '/login' || pathname === '/signup';
   return (
-    <footer className={`mx-auto px-4 pb-10 sm:px-6 ${isAuthPage ? 'max-w-md' : 'max-w-6xl'}`}>
+    <footer className="mx-auto max-w-6xl px-4 pb-10 sm:px-6">
       <div className="rounded-2xl bg-velvetdark p-5 text-white sm:p-8">
         <p className="font-extrabold tracking-[0.12em]">HOUZQORA</p>
         <p className="mt-2 max-w-xl text-sm text-white/70">
-          Verified rentals in the Netherlands. Clear fees, honest next steps.
+          Rentals in the Netherlands. Clear fees, honest next steps.
         </p>
 
         <div className="mt-8 grid grid-cols-2 gap-8">
