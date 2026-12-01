@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  overflow-x: clip;
+}
+
+body {
+  background: #FFF5F3;
+  color: #2A1A1D;
+}
+
+img,
+video {
+  max-width: 100%;
+}
+
+.dots-bg {
+  background-color: #FFF5F3;
+  background-image: radial-gradient(rgba(230, 59, 78, 0.14) 1.5px, transparent 1.6px);
+  background-size: 24px 24px;
+}
+
+.btn-press {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.btn-press:active {
+  transform: translateY(2px) scale(0.98);
+  box-shadow: none;
+}
+
+.card-lift {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.card-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px rgba(94, 18, 32, 0.12);
+}
+
+.img-zoom {
+  transition: transform 0.7s ease;
+}
+.img-zoom:hover {
+  transform: scale(1.04);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rise { animation: rise 0.5s ease both; }
+.rise-2 { animation: rise 0.5s ease 0.12s both; }
+.rise-3 { animation: rise 0.5s ease 0.24s both; }
+
+@keyframes reviews-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.reviews-track { animation: reviews-marquee 42s linear infinite; will-change: transform; }
+.reviews-marquee:hover .reviews-track { animation-play-state: paused; }
+.reviews-fade {
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reviews-track { animation: none; }
+}
+
+@keyframes pulse-dot {
+  0% { box-shadow: 0 0 0 0 rgba(230, 59, 78, 0.45); }
+  70% { box-shadow: 0 0 0 9px rgba(230, 59, 78, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(230, 59, 78, 0); }
+}
+.live-dot { animation: pulse-dot 2s infinite; }
