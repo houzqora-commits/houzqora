@@ -253,6 +253,28 @@ export default function Header() {
         HOUZ<span className="text-strawberry">QORA</span>
       </Link>
       {!isAdminPage && (
+      <>
+      {/* Desktop nav: the main links sit in the header from lg up,
+          instead of everything hiding behind the hamburger. The
+          hamburger stays for the page section links, Account and
+          Log out, and it is still the whole menu below lg. */}
+      <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
+        {exploreLinks.map((l) =>
+          l.href.startsWith('/agents') ? (
+            <AgentLink key={l.href} href={l.href} className="btn-press rounded-full px-4 py-2.5 text-sm font-bold text-velvet">{l.label}</AgentLink>
+          ) : (
+            <Link key={l.href} href={l.href} className="btn-press rounded-full px-4 py-2.5 text-sm font-bold text-velvet">{l.label}</Link>
+          ),
+        )}
+        {user ? (
+          primary && <Link href={primary.href} className="btn-press ml-2 rounded-full bg-strawberry px-5 py-2.5 text-sm font-bold text-white">{primary.label}</Link>
+        ) : (
+          <>
+            <Link href="/login" className="btn-press rounded-full px-4 py-2.5 text-sm font-bold text-velvet">Log in</Link>
+            <Link href="/signup" className="btn-press rounded-full bg-strawberry px-5 py-2.5 text-sm font-bold text-white">Sign up</Link>
+          </>
+        )}
+      </nav>
       <nav className="relative flex flex-wrap items-center gap-3">
         <div ref={menuRef} className="relative">
           <button
@@ -305,6 +327,7 @@ export default function Header() {
               {user && (
                 <>
                   <div className="mt-3 border-t border-line" />
+                  <Link href="/account" onClick={() => setMenuOpen(false)} className="btn-press mt-3 block rounded-full border border-line bg-white px-5 py-3 text-center text-sm font-bold text-velvet">Account</Link>
                   <button type="button" onClick={logOut} disabled={loggingOut} className="btn-press mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-velvet px-5 py-3 text-sm font-bold text-white disabled:opacity-60">
                     {loggingOut && <Spinner className="h-3.5 w-3.5" />}Log out
                   </button>
@@ -314,6 +337,7 @@ export default function Header() {
           )}
         </div>
       </nav>
+      </>
       )}
     </header>
   );
