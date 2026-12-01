@@ -1,12 +1,13 @@
 import { supabase } from './supabase';
-import { properties as seedProperties, getProperty as getSeedProperty, type Property } from './properties';
+import type { Property } from './properties';
 
 export type AppUser = { id: string; name: string; email: string; phone?: string };
 export type BookingState = { paid: boolean; slot: string };
 
 // --- Properties: the Supabase table is the only source of homes.
-// If it fails or returns nothing, the app shows an empty state,
-// never a stale hard coded list. ---
+// A database failure throws, so the page can say the homes failed
+// to load instead of showing "No homes found" for a list that
+// never arrived. An empty table is not a failure: it returns [].
 
 type PropertyRow = {
   slug: string; title: string; city: string; neighbourhood: string; type: string;
@@ -28,13 +29,10 @@ function toProperty(row: PropertyRow): Property {
 
 // Public listings: only homes marked available in the admin panel.
 export async function fetchProperties(): Promise<Property[]> {
-  try {
-    const { data, error } = await supabase.from('properties').select('*').eq('available', true).order('created_at');
-    if (error || !data || data.length === 0) return seedProperties;
-    return data.map(toProperty);
-  } catch {
-    return seedProperties;
-  }
+  const { data, error } = await supabase.from('properties').select('*').eq('available', true).order('created_at');
+  if (error) throw new Error('Could not load homes');
+  if (!data) return [];
+  return data.map(toProperty);
 }
 
 // Admin, bookings and saved homes: every home, including unavailable
@@ -43,22 +41,22 @@ export async function fetchProperties(): Promise<Property[]> {
 export async function fetchAllProperties(): Promise<Property[]> {
   try {
     const { data, error } = await supabase.from('properties').select('*').order('created_at');
-    if (error || !data || data.length === 0) return seedProperties;
+    if (error || !data || data.length === 0) return [];
     return data.map(toProperty);
   } catch {
-    return seedProperties;
+    return [];
   }
 }
 
 export async function fetchProperty(slug: string): Promise<Property | undefined> {
   try {
     const { data, error } = await supabase.from('properties').select('*').eq('slug', slug).single();
-    if (error || !data) return getSeedProperty(slug);
+    if (error || !data) return undefined;
     const property = toProperty(data as PropertyRow);
     if (!property.available) return undefined;
     return property;
   } catch {
-    return getSeedProperty(slug);
+    return undefined;
   }
 }
 
@@ -201,17 +199,19 @@ export async function fetchBookings(userId: string): Promise<Record<string, Book
   }
 }
 
-export async function upsertBooking(userId: string, slug: string, state: BookingState) {
+export async function upsertBooking(userId: string, slug: string, state: BookingState): Promise<boolean> {
   try {
     const { error } = await supabase.from('bookings').upsert(
       { user_id: userId, property_slug: slug, fee_paid: state.paid, viewing_slot: state.slot, updated_at: new Date().toISOString() },
       { onConflict: 'user_id,property_slug' },
     );
     if (error) throw error;
+    return true;
   } catch {
     const homes = readLocal<Record<string, BookingState>>(BOOKINGS_KEY, {});
     homes[slug] = state;
     writeLocal(BOOKINGS_KEY, homes);
+    return false;
   }
 }
 
